@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>作業予定表メーカー</title>
+<style>
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    max-width: 720px;
+    margin: 40px auto;
+    padding: 0 20px;
+    background: #f7f7f8;
+    color: #222;
+  }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  p.desc { color: #666; font-size: 13px; margin-top: 0; }
+  .row { margin-bottom: 16px; }
+  label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+  textarea, input {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 15px;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; }
+  #input { height: 160px; }
+  #output { height: 220px; background: #fff; }
+  input[type=number] { width: 100px; }
+  input[type=text] { }
+  .btnrow { display: flex; gap: 10px; align-items: center; }
+  button {
+    background: #06c755;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  button.secondary {
+    background: #555;
+  }
+  button:active { opacity: 0.8; }
+  .hint {
+    font-size: 12px;
+    color: #888;
+    margin-top: 6px;
+    line-height: 1.6;
+  }
+  #status { font-size: 13px; color: #06a34a; margin-left: 8px; }
+</style>
+</head>
+<body>
+
+<h1>作業予定表メーカー</h1>
+<p class="desc">日付と店舗名だけ入力すれば、曜日と「営業終了後」を自動で付けてLINE用の文章を作ります。</p>
+
+<div class="row">
+  <label>年 / 文言</label>
+  <div class="btnrow">
+    <input type="number" id="year" style="width:90px">
+    <span>年</span>
+    <input type="text" id="suffix" value="営業終了後" style="flex:1">
+  </div>
+</div>
+
+<div class="row">
+  <label>入力（1行に「月/日 店舗名」、複数行OK）</label>
+  <textarea id="input" placeholder="6/9 丸亀製麺　平塚田村店&#10;6/10 丸亀製麺　横浜瀬谷店&#10;6/13 丸亀製麺　伊勢原店"></textarea>
+  <div class="hint">
+    ・「6/9」「6月9日」どちらでもOK<br>
+    ・空行は無視されます
+  </div>
+</div>
+
+<div class="row btnrow">
+  <button onclick="generate()">LINE用テキストを作成</button>
+  <button class="secondary" onclick="copyOutput()">コピー</button>
+  <span id="status"></span>
+</div>
+
+<div class="row">
+  <label>出力（このままLINEに貼り付け）</label>
+  <textarea id="output" readonly></textarea>
+</div>
+
+<script>
+const WD = ["日","月","火","水","木","金","土"];
+
+function initYear(){
+  document.getElementById('year').value = new Date().getFullYear();
+}
+initYear();
+
+function parseLine(line){
+  // matches "6/9 店舗名" or "6月9日 店舗名" (any whitespace between date and name)
+  const m = line.match(/^\s*(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?\s+(.+?)\s*$/);
+  if(!m) return null;
+  return { month: parseInt(m[1],10), day: parseInt(m[2],10), store: m[3] };
+}
+
+function generate(){
+  const year = parseInt(document.getElementById('year').value, 10);
+  const suffix = document.getElementById('suffix').value;
+  const lines = document.getElementById('input').value.split('\n');
+  const blocks = [];
+  const errors = [];
+
+  lines.forEach((line, idx) => {
+    if(!line.trim()) return;
+    const p = parseLine(line);
+    if(!p){
+      errors.push(`${idx+1}行目: 「${line}」の形式が読み取れませんでした`);
+      return;
+    }
+    const d = new Date(year, p.month - 1, p.day);
+    const wd = WD[d.getDay()];
+    blocks.push(`${p.month}月${p.day}日(${wd})${suffix}\n${p.store}`);
+  });
+
+  document.getElementById('output').value = blocks.join('\n\n');
+  const status = document.getElementById('status');
+  if(errors.length){
+    status.style.color = '#c0392b';
+    status.textContent = errors.join(' / ');
+  } else {
+    status.style.color = '#06a34a';
+    status.textContent = `${blocks.length}件 作成しました`;
+  }
+}
+
+function copyOutput(){
+  const out = document.getElementById('output');
+  out.select();
+  navigator.clipboard.writeText(out.value).then(() => {
+    const status = document.getElementById('status');
+    status.style.color = '#06a34a';
+    status.textContent = 'コピーしました';
+  });
+}
+</script>
+
+</body>
+</html>
